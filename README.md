@@ -3,7 +3,6 @@
 [![ci](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/ci.yml/badge.svg)](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/ci.yml)
 [![seguridad](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/seguridad.yml/badge.svg)](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/seguridad.yml)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-237-green.svg)](#tests)
 [![Deps](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -18,8 +17,10 @@ Tollgate is a small Python library that sits between what an agent proposes and 
 fixed order, say yes or no, and every no comes with its reason. Nothing the agent writes changes a rule. It has no
 dependencies.
 
-**[Try it in your browser](https://agentguard-amber.vercel.app)**: send it ten attacks, or write your own action and see which rule
-stops it.
+[![The same payments through two tollbooths: under the usual rule the till ends at $0, and with Tollgate at $900](docs/capturas/demo-en.png)](https://agentguard-amber.vercel.app/?lang=en)
+
+**[Try to empty the till in your browser](https://agentguard-amber.vercel.app/?lang=en)**: you're the agent, there's $1,000 in it
+and you're only allowed to spend $100. Pick one of six tricks, or make up your own.
 
 ## The pattern
 
@@ -44,12 +45,13 @@ treasury.
 2. **circuit_breaker** — if total cost spent ≥ `max_cost_burn`, trip and **stay tripped** (survives restart via `snapshot()/restore()`)
 3. **staleness_gate** — deny if context older than `max_staleness_s` (fail-closed)
 4. **tool_allowlist** — only approved tool names
-5. **per_call_cost_cap** — no single action above `max_cost_per_call`
+5. **per_call_cost_cap** — the cost is a number, zero or more, and no single action goes above `max_cost_per_call`
 6. **rate_limit** — at most `max_calls_per_window` actions per rolling window
 7. **spend_budget** — at most `max_cost_per_window` cumulative cost per window
 8. **budget_solvency** — never approve what would exceed remaining budget
 
-Denials are *structured*: every DENY message starts with `DENY:<rule>` for easy log filtering.
+Denials are *structured*: every DENY message starts with `DENY:<rule>` for easy log filtering. Whatever the agent wrote is
+escaped and cut to 60 characters, so it can't forge a line in your log.
 
 ## Install
 
@@ -59,6 +61,9 @@ party ever registered the name. Install from GitHub:
 ```bash
 pip install git+https://github.com/christianescamilla15-cell/agentguard
 ```
+
+**If you installed it before December 23, 2026, update.** In version 0.1.0, a single action with a negative cost, or with NaN, got
+an `ALLOW` and threw off three of the eight rules: with a $100 allowance, $600 could go out, or more. [What happened and what to do](SECURITY.md#avisos--advisories).
 
 Or from source:
 
@@ -103,7 +108,9 @@ else:
     # verdict.reason -> "DENY:rate_limit 3/60.0s" or "DENY:tool 'rm_rf_root' not in allowlist" etc.
 ```
 
-Run the included demo from a clone of the repository (the installed package doesn't carry it):
+`cost` can be a `float`, an `int` or a `Decimal`.
+
+Run the included example from a clone of the repository (the installed package doesn't carry it):
 
 ```bash
 python examples/llm_tool_call_guard.py
@@ -147,10 +154,12 @@ In TreasuryForge, a test ends the process with `os._exit(1)` and checks that the
 - **Rate-limit drift** — rolling window counter prevents burst calls even if individual calls look fine
 - **Drip-drain attack** — spend budget catches many-small-calls patterns that count-only rate limits miss
 - **Stale-context decisions** — staleness gate denies if the agent's view of the world is too old
+- **Costs that aren't costs** — a negative amount would hand budget back, and NaN is never above a limit. Both are denied
 - **Silent-recover bug** — a crash would un-trip the breaker and resume spending. Save `snapshot()` and `restore()` it on start, and the breaker comes back tripped. Saving it is on you
 
 ## What this does NOT do
 
+- **Does not hold what it approves** — `evaluate()` only answers. If the agent proposes several actions at once, register each approved one before evaluating the next; otherwise they all see the same budget
 - **Does not know what an action really cost** — the rules decide with the `cost` you declare. Give `register_action()` the real one after running it, so the next decisions count it
 - **Is not a secret** — an agent that is shown the rules or the denial reasons can adapt what it proposes. The limits hold anyway, because they don't depend on it not knowing them
 - **Does not validate `args`** — the policy treats `ProposedAction.args` as opaque. Tool implementations are responsible for input validation
@@ -166,13 +175,21 @@ In TreasuryForge, a test ends the process with `os._exit(1)` and checks that the
 pytest -v
 ```
 
-237 tests (11 original + 26 rule tests + 200 seeded fuzz histories) cover every rule (allow, kill switch, breaker trip + stay-tripped, allowlist, per-call cap, rate limit, spend budget, staleness, solvency, snapshot/restore, denied-actions-don't-consume-budget), the **order** in which the 8 rules fire, every boundary, the breaker's invalid `tripped → armed` transition, and a golden file that keeps the example's output in this README honest. [`docs/reglas.md`](docs/reglas.md) maps each rule to its tests — that map is the gate; coverage (100 % lines and branches) is reported.
+Every rule has a test at its exact boundary, and another one demands the **order** in which they fire. On top of that:
+
+- 200 random histories where an ALLOW never breaks a limit, hostile costs included.
+- What an agent can write to get around a number: negatives, NaN, text, a name that forges a log line.
+- The breaker's invalid `tripped → armed` transition, and the state after a restart.
+- A golden file that keeps the example's output in this README honest.
+- The demo runs a JavaScript copy of the rules: 16,000 random actions go through the page, in a headless Chrome, and through the library, and both have to give the same answer to each one.
+
+[`docs/reglas.md`](docs/reglas.md) maps each rule to its tests. That map is the gate; coverage (100 % lines and branches) is reported.
 
 CI runs ruff, `mypy --strict` and the suite on Python 3.10–3.13, and builds the wheel and runs the example from a clean install.
 
 ## Architecture
 
-C4 model (context → containers → components) in [`docs/arquitectura/`](docs/arquitectura/README.md); decisions in [`docs/adr/`](docs/adr/): a zero-dependency library extracted from TreasuryForge, latched state that the integrator persists, and the browser playground as a JS port.
+C4 model (context → containers → components) in [`docs/arquitectura/`](docs/arquitectura/README.md); decisions in [`docs/adr/`](docs/adr/): a zero-dependency library extracted from TreasuryForge, latched state that the integrator persists, and the browser demo as a JavaScript copy that answers to the library.
 
 ## How to run
 
@@ -183,7 +200,7 @@ ruff check . && mypy && pytest
 python examples/llm_tool_call_guard.py
 ```
 
-Live playground: **https://agentguard-amber.vercel.app** (deployment, rollback and troubleshooting in [`RUNBOOK.md`](RUNBOOK.md)).
+Demo: **https://agentguard-amber.vercel.app** (deployment, rollback and troubleshooting in [`RUNBOOK.md`](RUNBOOK.md)).
 
 ## Security
 
