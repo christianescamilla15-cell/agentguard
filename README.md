@@ -15,7 +15,7 @@ Agents call APIs, spend money and send messages. The model behind them can be mi
 web page it just read, so it can't be the one that enforces its own limits.
 
 Tollgate is a small Python library that sits between what an agent proposes and what actually runs. Eight fixed rules, in a
-fixed order, say yes or no, and every no comes with its reason. The agent can't see it or argue with it. It has no
+fixed order, say yes or no, and every no comes with its reason. Nothing the agent writes changes a rule. It has no
 dependencies.
 
 **[Try it in your browser](https://agentguard-amber.vercel.app)**: send it ten attacks, or write your own action and see which rule
@@ -103,7 +103,7 @@ else:
     # verdict.reason -> "DENY:rate_limit 3/60.0s" or "DENY:tool 'rm_rf_root' not in allowlist" etc.
 ```
 
-Run the included demo:
+Run the included demo from a clone of the repository (the installed package doesn't carry it):
 
 ```bash
 python examples/llm_tool_call_guard.py
@@ -147,10 +147,12 @@ In TreasuryForge, a test ends the process with `os._exit(1)` and checks that the
 - **Rate-limit drift** — rolling window counter prevents burst calls even if individual calls look fine
 - **Drip-drain attack** — spend budget catches many-small-calls patterns that count-only rate limits miss
 - **Stale-context decisions** — staleness gate denies if the agent's view of the world is too old
-- **Silent-recover bug** — without snapshot/restore, a process crash would un-trip the breaker and resume spending. agentguard prevents this
+- **Silent-recover bug** — a crash would un-trip the breaker and resume spending. Save `snapshot()` and `restore()` it on start, and the breaker comes back tripped. Saving it is on you
 
 ## What this does NOT do
 
+- **Does not know what an action really cost** — the rules decide with the `cost` you declare. Give `register_action()` the real one after running it, so the next decisions count it
+- **Is not a secret** — an agent that is shown the rules or the denial reasons can adapt what it proposes. The limits hold anyway, because they don't depend on it not knowing them
 - **Does not validate `args`** — the policy treats `ProposedAction.args` as opaque. Tool implementations are responsible for input validation
 - **Does not enforce identity / auth** — pair with your auth layer; `actor` is recorded for future scoping
 - **Does not provide an executor** — that's intentional. You bring the executor (any tool framework, any AgentKit). agentguard is the layer between
