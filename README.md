@@ -1,6 +1,4 @@
-# agentguard
-
-> **Safety guardrails for autonomous agents.** 8 hard rules + crash-safe state + tamper-evident pattern. Zero dependencies. The policy engine NEVER trusts the agent.
+# Tollgate · `agentguard`
 
 [![ci](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/ci.yml/badge.svg)](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/ci.yml)
 [![seguridad](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/seguridad.yml/badge.svg)](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/seguridad.yml)
@@ -9,17 +7,19 @@
 [![Deps](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
----
+**English** · [Español](README.es.md)
 
-## Why this exists
+**An AI agent can be wrong without emptying the till.**
 
-LLM-driven agents take real actions: call APIs, spend money, send messages, modify files. The model can be wrong, prompt-injected via tool results, or genuinely confused. **You cannot trust the agent to enforce its own limits.**
+Agents call APIs, spend money and send messages. The model behind them can be mistaken, or be talked into something by a
+web page it just read, so it can't be the one that enforces its own limits.
 
-agentguard is a tiny, dependency-free Python library that sits between an agent's *proposed* actions and the executor that runs them. Every action goes through 8 hard rules and either gets ALLOW or a structured DENY reason.
+Tollgate is a small Python library that sits between what an agent proposes and what actually runs. Eight fixed rules, in a
+fixed order, say yes or no, and every no comes with its reason. Nothing the agent writes changes a rule. It has no
+dependencies.
 
-This is the same architecture used in [TreasuryForge](https://github.com/christianescamilla15-cell/treasuryforge) (autonomous crypto treasury agent), extracted into a generic library.
-
----
+**[Try it in your browser](https://agentguard-amber.vercel.app)**: send it ten attacks, or write your own action and see which rule
+stops it.
 
 ## The pattern
 
@@ -28,13 +28,15 @@ This is the same architecture used in [TreasuryForge](https://github.com/christi
      │   proposes a ProposedAction
      │   (never executes anything directly)
      ▼
-  POLICY ENGINE   8 hard rules         DOES NOT TRUST THE AGENT
+  POLICY ENGINE   8 fixed rules          doesn't trust the agent
      │   ALLOW or DENY:<rule>
      ▼
   EXECUTOR        runs only approved actions
 ```
 
-The agent never touches the executor. It only *proposes*. The policy layer is the source of truth for what's allowed.
+The agent never touches the executor. It only *proposes*. The rules came out of
+[TreasuryForge](https://github.com/christianescamilla15-cell/treasuryforge), a sandbox where an agent manages a simulated
+treasury.
 
 ## The 8 rules (in evaluation order)
 
@@ -101,7 +103,7 @@ else:
     # verdict.reason -> "DENY:rate_limit 3/60.0s" or "DENY:tool 'rm_rf_root' not in allowlist" etc.
 ```
 
-Run the included demo:
+Run the included demo from a clone of the repository (the installed package doesn't carry it):
 
 ```bash
 python examples/llm_tool_call_guard.py
@@ -136,7 +138,7 @@ engine.restore(state)
 assert engine.tripped == True_if_was_tripped_before_crash
 ```
 
-A subprocess `os._exit(1)` test in TreasuryForge proves the breaker survives `SIGKILL` (see [treasuryforge/journal.py](https://github.com/christianescamilla15-cell/treasuryforge/blob/main/treasuryforge/journal.py)).
+In TreasuryForge, a test ends the process with `os._exit(1)` and checks that the breaker is still tripped afterwards (see [treasuryforge/journal.py](https://github.com/christianescamilla15-cell/treasuryforge/blob/main/treasuryforge/journal.py)).
 
 ## What this prevents
 
@@ -145,10 +147,12 @@ A subprocess `os._exit(1)` test in TreasuryForge proves the breaker survives `SI
 - **Rate-limit drift** — rolling window counter prevents burst calls even if individual calls look fine
 - **Drip-drain attack** — spend budget catches many-small-calls patterns that count-only rate limits miss
 - **Stale-context decisions** — staleness gate denies if the agent's view of the world is too old
-- **Silent-recover bug** — without snapshot/restore, a process crash would un-trip the breaker and resume spending. agentguard prevents this
+- **Silent-recover bug** — a crash would un-trip the breaker and resume spending. Save `snapshot()` and `restore()` it on start, and the breaker comes back tripped. Saving it is on you
 
 ## What this does NOT do
 
+- **Does not know what an action really cost** — the rules decide with the `cost` you declare. Give `register_action()` the real one after running it, so the next decisions count it
+- **Is not a secret** — an agent that is shown the rules or the denial reasons can adapt what it proposes. The limits hold anyway, because they don't depend on it not knowing them
 - **Does not validate `args`** — the policy treats `ProposedAction.args` as opaque. Tool implementations are responsible for input validation
 - **Does not enforce identity / auth** — pair with your auth layer; `actor` is recorded for future scoping
 - **Does not provide an executor** — that's intentional. You bring the executor (any tool framework, any AgentKit). agentguard is the layer between
@@ -197,15 +201,6 @@ See [`SECURITY.md`](SECURITY.md): CodeQL + Semgrep, `mypy --strict`, Trivy, gitl
 - [ ] OpenTelemetry span/metric integration
 
 ---
-
-## Pattern origin
-
-This library is the generalization of the policy engine in [**TreasuryForge**](https://github.com/christianescamilla15-cell/treasuryforge) — a local-first autonomous crypto treasury sandbox where the same 4-layer (Agent → Policy → Executor → Wallet) architecture was originally validated. See the [TreasuryForge transferability table](https://github.com/christianescamilla15-cell/treasuryforge#transferability-to-ai-agents) for the design rationale.
-
-## Author
-
-**Christian Hernández Escamilla** — AI Engineer · Multi-Agent Orchestration · Production Reliability
-[GitHub](https://github.com/christianescamilla15-cell) · christianescamilla15@gmail.com
 
 ## License
 
