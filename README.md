@@ -1,6 +1,4 @@
-# agentguard
-
-> **Safety guardrails for autonomous agents.** 8 hard rules + crash-safe state + tamper-evident pattern. Zero dependencies. The policy engine NEVER trusts the agent.
+# Tollgate · `agentguard`
 
 [![ci](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/ci.yml/badge.svg)](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/ci.yml)
 [![seguridad](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/seguridad.yml/badge.svg)](https://github.com/christianescamilla15-cell/agentguard/actions/workflows/seguridad.yml)
@@ -9,17 +7,19 @@
 [![Deps](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
----
+**English** · [Español](README.es.md)
 
-## Why this exists
+**An AI agent can be wrong without emptying the till.**
 
-LLM-driven agents take real actions: call APIs, spend money, send messages, modify files. The model can be wrong, prompt-injected via tool results, or genuinely confused. **You cannot trust the agent to enforce its own limits.**
+Agents call APIs, spend money and send messages. The model behind them can be mistaken, or be talked into something by a
+web page it just read, so it can't be the one that enforces its own limits.
 
-agentguard is a tiny, dependency-free Python library that sits between an agent's *proposed* actions and the executor that runs them. Every action goes through 8 hard rules and either gets ALLOW or a structured DENY reason.
+Tollgate is a small Python library that sits between what an agent proposes and what actually runs. Eight fixed rules, in a
+fixed order, say yes or no, and every no comes with its reason. The agent can't see it or argue with it. It has no
+dependencies.
 
-This is the same architecture used in [TreasuryForge](https://github.com/christianescamilla15-cell/treasuryforge) (autonomous crypto treasury agent), extracted into a generic library.
-
----
+**[Try it in your browser](https://agentguard-amber.vercel.app)**: send it ten attacks, or write your own action and see which rule
+stops it.
 
 ## The pattern
 
@@ -28,13 +28,15 @@ This is the same architecture used in [TreasuryForge](https://github.com/christi
      │   proposes a ProposedAction
      │   (never executes anything directly)
      ▼
-  POLICY ENGINE   8 hard rules         DOES NOT TRUST THE AGENT
+  POLICY ENGINE   8 fixed rules          doesn't trust the agent
      │   ALLOW or DENY:<rule>
      ▼
   EXECUTOR        runs only approved actions
 ```
 
-The agent never touches the executor. It only *proposes*. The policy layer is the source of truth for what's allowed.
+The agent never touches the executor. It only *proposes*. The rules came out of
+[TreasuryForge](https://github.com/christianescamilla15-cell/treasuryforge), a sandbox where an agent manages a simulated
+treasury.
 
 ## The 8 rules (in evaluation order)
 
@@ -136,7 +138,7 @@ engine.restore(state)
 assert engine.tripped == True_if_was_tripped_before_crash
 ```
 
-A subprocess `os._exit(1)` test in TreasuryForge proves the breaker survives `SIGKILL` (see [treasuryforge/journal.py](https://github.com/christianescamilla15-cell/treasuryforge/blob/main/treasuryforge/journal.py)).
+In TreasuryForge, a test ends the process with `os._exit(1)` and checks that the breaker is still tripped afterwards (see [treasuryforge/journal.py](https://github.com/christianescamilla15-cell/treasuryforge/blob/main/treasuryforge/journal.py)).
 
 ## What this prevents
 
@@ -197,15 +199,6 @@ See [`SECURITY.md`](SECURITY.md): CodeQL + Semgrep, `mypy --strict`, Trivy, gitl
 - [ ] OpenTelemetry span/metric integration
 
 ---
-
-## Pattern origin
-
-This library is the generalization of the policy engine in [**TreasuryForge**](https://github.com/christianescamilla15-cell/treasuryforge) — a local-first autonomous crypto treasury sandbox where the same 4-layer (Agent → Policy → Executor → Wallet) architecture was originally validated. See the [TreasuryForge transferability table](https://github.com/christianescamilla15-cell/treasuryforge#transferability-to-ai-agents) for the design rationale.
-
-## Author
-
-**Christian Hernández Escamilla** — AI Engineer · Multi-Agent Orchestration · Production Reliability
-[GitHub](https://github.com/christianescamilla15-cell) · christianescamilla15@gmail.com
 
 ## License
 
