@@ -13,7 +13,7 @@ agente que propone acciones y el ejecutor que las corre.
 C4Context
   title Contexto · agentguard
   Person(dev, "Integrador", "Configura los límites y conecta agente, política y ejecutor")
-  Person(visitante, "Visitante", "Prueba las 8 reglas en el playground")
+  Person(visitante, "Visitante", "Intenta vaciar la caja en la demo")
   System_Ext(agente, "Agente (LLM, planificador)", "Propone acciones; puede alucinar o ser manipulado")
   System(ag, "agentguard", "8 reglas duras + estado con cierre; responde ALLOW o DENY:<regla>")
   System_Ext(ejecutor, "Ejecutor de herramientas", "Corre sólo lo aprobado (APIs, archivos, pagos)")
@@ -22,7 +22,7 @@ C4Context
   Rel(ag, ejecutor, "Sólo si ALLOW")
   Rel(dev, ag, "PolicyConfig")
   Rel(ag, almacen, "snapshot() / restore()")
-  Rel(visitante, ag, "Usa el playground", "HTTPS")
+  Rel(visitante, ag, "Usa la demo", "HTTPS")
 ```
 
 ## 2. Contenedores
@@ -35,12 +35,12 @@ C4Container
   System_Boundary(b, "agentguard") {
     Container(lib, "Biblioteca agentguard", "Python 3.10+ · sin dependencias", "src/agentguard: PolicyConfig, PolicyEngine, ProposedAction, Verdict")
     Container(ejemplo, "Ejemplo", "Python", "examples/llm_tool_call_guard.py: envuelve las llamadas de un agente ficticio; su salida es archivo dorado")
-    Container(playground, "Playground", "HTML + CSS + JS · Vercel", "demo/: puerto a JS de policy.py que corre en el navegador, sin backend")
+    Container(demo, "Demo", "HTML + CSS + JS · Vercel", "demo/: una copia de las reglas en JavaScript que corre en el navegador, sin backend")
   }
   Rel(dev, lib, "pip install (desde GitHub)")
   Rel(ejemplo, lib, "Importa")
-  Rel(visitante, playground, "Usa", "HTTPS")
-  Rel(playground, lib, "Replica las mismas 8 reglas y prefijos (puerto manual)")
+  Rel(visitante, demo, "Usa", "HTTPS")
+  Rel(demo, lib, "Contesta lo mismo: tests/test_demo.py lo exige en cada cambio")
 ```
 
 ## 3. Componentes de la biblioteca
