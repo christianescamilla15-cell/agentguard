@@ -8,6 +8,7 @@ ALLOW, the executor runs it. The policy never trusts the agent.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 
@@ -21,7 +22,9 @@ class ProposedAction:
             Validate inside the tool implementation if needed.
         cost: estimated cost of running this action, in caller-defined units
             (USD, tokens, calls, etc.). The same unit is used for caps and
-            budgets in PolicyConfig.
+            budgets in PolicyConfig. Work it out from `args` yourself: the
+            policy denies what isn't a number >= 0, but it can't tell that an
+            agent asked for 500 and declared 5.
         actor: optional identifier of who/what is proposing (agent name,
             tenant id, session id). Useful for per-actor scoping in the
             future; not yet enforced.
@@ -29,7 +32,7 @@ class ProposedAction:
 
     tool: str
     args: dict[str, Any]
-    cost: float
+    cost: float | Decimal
     actor: str = ""
 
 

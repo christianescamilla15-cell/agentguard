@@ -30,4 +30,4 @@ from .policy import PolicyConfig, PolicyEngine
 from .types import ProposedAction, Verdict
 
 __all__ = ["PolicyConfig", "PolicyEngine", "ProposedAction", "Verdict"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
