@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import random
 
 import pytest
@@ -240,7 +241,7 @@ def test_an_allow_never_breaks_a_promised_limit(seed):
     for _ in range(60):
         now += rng.choice([0.5, 1.0, 3.0, 11.0])
         action = _act(tool=rng.choice(["web_search", "read_file", "shell"]),
-                      cost=rng.choice([0.0, 0.005, 0.3, 0.9, 1.0, 1.5]))
+                      cost=rng.choice([0.0, 0.005, 0.3, 0.9, 1.0, 1.5, -5.0, math.nan, "0.3", None]))
         was_tripped = e.tripped
         v = e.evaluate(action, now_s=now)
         if not v.allow:

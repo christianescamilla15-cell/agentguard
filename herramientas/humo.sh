@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
-# Prueba de humo post-despliegue del playground. Sale con 0 sólo si la página carga lo que necesita.
+# Prueba de humo de la demo publicada. Sale con 0 sólo si cada archivo servido es idéntico al de este repositorio.
 #
 #   herramientas/humo.sh https://agentguard-amber.vercel.app
 #   herramientas/humo.sh <url-de-una-preview>
 set -euo pipefail
 url=${1:?uso: humo.sh <url>}
 url=${url%/}
+cd "$(dirname "$0")/../demo"
 
-obtener() { curl -fsS -m 20 --retry 3 --retry-delay 2 "$url$1"; }
+falla() { echo "humo: FALLA · $1" >&2; exit 1; }
+obtener() { curl -fsS -m 20 --retry 3 --retry-delay 2 "$@"; }
+sin_barra() { sed -E 's|<script [^>]*src="https://vercel\.live/[^>]*></script>$||'; }   # Vercel la agrega sola en las vistas previas
 
-exige() {  # exige <texto> <cuerpo> <qué>
-  if ! grep -q -- "$1" <<< "$2"; then
-    echo "humo: FALLA · $3 (no aparece «$1»)" >&2
-    exit 1
-  fi
-  echo "humo: ok · $3"
-}
+cabeceras=$(obtener -D - -o /dev/null "$url/")
+grep -qi "^content-security-policy: default-src 'none'" <<< "$cabeceras" || falla "la página llega sin sus cabeceras"
+echo "humo: ok · la página llega con sus cabeceras"
 
-html=$(obtener /)
-exige "<title>agentguard" "$html" "la página del playground carga"
-exige "demo.js" "$html" "la página referencia su script"
-js=$(obtener /demo.js)            # se despliega la carpeta demo/: sus archivos quedan en la raíz
-exige "function evaluate" "$js" "el script con el motor de reglas se sirve"
-exige "DENY:kill_switch active" "$js" "el script conserva los prefijos DENY de la biblioteca"
+n=0
+while IFS= read -r archivo; do
+  if [ "$archivo" = index.html ]; then servido=sin_barra; else servido=cat; fi
+  obtener "$url/$archivo" | $servido | cmp -s - "$archivo" || falla "$archivo no es el del repositorio"
+  n=$((n + 1))
+done < <(git ls-files . | grep -vx vercel.json)
+[ "$n" -gt 0 ] || falla "no hubo archivos que comparar"
+echo "humo: ok · $n archivos iguales a los del repositorio"
 echo "humo: $url · TODO OK"
